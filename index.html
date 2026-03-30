@@ -1,0 +1,1052 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>夫妻共同分帳</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <meta name="theme-color" content="#5B4A3F" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap");
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      :root {
+        --bg: #f7f5f0;
+        --card: #ffffff;
+        --accent: #c4a882;
+        --accent-dark: #a08060;
+        --text: #3a3a3a;
+        --text-light: #8a8a8a;
+        --border: #e8e4de;
+        --red: #d4726a;
+        --green: #7bae7f;
+        --shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
+        --radius: 14px;
+      }
+
+      body {
+        font-family: "Noto Sans TC", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100dvh;
+        padding-bottom: 100px;
+      }
+
+      /* Month Picker */
+      .month-picker {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 8px 0 4px;
+      }
+      .month-picker .month-label {
+        font-size: 18px;
+        font-weight: 700;
+        min-width: 140px;
+        text-align: center;
+        letter-spacing: 1px;
+        color: #fff;
+      }
+      .month-btn {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        border: none;
+        background: rgba(255, 255, 255, 0.18);
+        color: #fff;
+        font-size: 18px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.2s;
+      }
+      .month-btn:hover {
+        background: rgba(255, 255, 255, 0.3);
+      }
+
+      /* Container */
+      .container {
+        max-width: 480px;
+        margin: 0 auto;
+        padding: 0 16px;
+      }
+
+      /* Stats Section */
+      .stats {
+        background: linear-gradient(135deg, #5b4a3f 0%, #8b7355 100%);
+        padding: 20px 16px 24px;
+      }
+      .stats-inner {
+        max-width: 480px;
+        margin: 0 auto;
+      }
+      .stats-total {
+        text-align: center;
+        padding: 8px 0 18px;
+        color: #fff;
+      }
+      .stats-total .label {
+        font-size: 12px;
+        opacity: 0.7;
+        letter-spacing: 1px;
+      }
+      .stats-total .amount {
+        font-size: 36px;
+        font-weight: 700;
+        margin-top: 2px;
+      }
+      .stats-total .amount::before {
+        content: "NT$";
+        font-size: 16px;
+        font-weight: 400;
+        opacity: 0.8;
+        margin-right: 4px;
+      }
+      .stats-total .per-person {
+        font-size: 13px;
+        opacity: 0.7;
+        margin-top: 4px;
+      }
+
+      .stats-cards {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .stat-card {
+        backdrop-filter: blur(10px);
+        border-radius: 12px;
+        padding: 14px 16px;
+        color: #fff;
+      }
+      .stat-card.yuwei {
+        background: rgba(74, 144, 217, 0.35);
+      }
+      .stat-card.huifang {
+        background: rgba(232, 130, 155, 0.35);
+      }
+      .stat-card .name {
+        font-size: 13px;
+        opacity: 0.85;
+        font-weight: 500;
+      }
+      .stat-card .val {
+        font-size: 22px;
+        font-weight: 700;
+        margin-top: 4px;
+      }
+      .stat-card .sub {
+        font-size: 11px;
+        opacity: 0.6;
+        margin-top: 2px;
+      }
+
+      .settle-bar {
+        max-width: 480px;
+        margin: 0 auto;
+        margin-top: 12px;
+        background: rgba(255, 255, 255, 0.12);
+        border-radius: 10px;
+        padding: 12px 16px;
+        color: #fff;
+        text-align: center;
+        font-size: 14px;
+        font-weight: 500;
+        letter-spacing: 0.5px;
+      }
+      .settle-bar .settle-amount {
+        font-weight: 700;
+        font-size: 16px;
+        color: #ffd89c;
+      }
+
+      /* Filter Tabs */
+      .filter-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 20px 0 10px;
+      }
+      .filter-bar h2 {
+        font-size: 17px;
+        font-weight: 700;
+      }
+      .filter-tabs {
+        display: flex;
+        gap: 6px;
+      }
+      .filter-tab {
+        padding: 5px 14px;
+        border-radius: 20px;
+        border: 1.5px solid var(--border);
+        background: transparent;
+        font-size: 12px;
+        font-family: inherit;
+        color: var(--text-light);
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+      .filter-tab.active {
+        background: var(--text);
+        color: #fff;
+        border-color: var(--text);
+      }
+
+      /* Expense List */
+      .day-group {
+        margin-top: 16px;
+      }
+      .day-label {
+        font-size: 13px;
+        color: var(--text-light);
+        font-weight: 500;
+        padding: 0 4px 8px;
+        display: flex;
+        justify-content: space-between;
+      }
+      .day-label .day-total {
+        color: var(--accent-dark);
+        font-weight: 700;
+      }
+      .expense-card {
+        background: var(--card);
+        border-radius: var(--radius);
+        padding: 16px;
+        margin-bottom: 8px;
+        box-shadow: var(--shadow);
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        transition: transform 0.15s;
+        position: relative;
+      }
+      .expense-card:active {
+        transform: scale(0.98);
+      }
+      .expense-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        color: #fff;
+        font-weight: 700;
+      }
+      .expense-icon.yuwei {
+        background: #4a90d9;
+      }
+      .expense-icon.huifang {
+        background: #e8829b;
+      }
+      .expense-info {
+        flex: 1;
+        min-width: 0;
+      }
+      .expense-name {
+        font-size: 15px;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .expense-amount {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--text);
+        white-space: nowrap;
+      }
+      .expense-actions {
+        display: flex;
+        gap: 4px;
+        margin-left: 8px;
+      }
+      .btn-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        border: none;
+        background: var(--bg);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        color: var(--text-light);
+        transition: all 0.2s;
+      }
+      .btn-icon:hover {
+        background: var(--border);
+        color: var(--text);
+      }
+      .btn-icon.delete:hover {
+        background: #fdeaea;
+        color: var(--red);
+      }
+
+      /* Empty State */
+      .empty-state {
+        text-align: center;
+        padding: 60px 20px;
+        color: var(--text-light);
+      }
+      .empty-state .icon {
+        font-size: 48px;
+        margin-bottom: 12px;
+        opacity: 0.4;
+      }
+      .empty-state p {
+        font-size: 14px;
+      }
+
+      /* FAB */
+      .fab {
+        position: fixed;
+        bottom: 28px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: linear-gradient(135deg, #5b4a3f 0%, #8b7355 100%);
+        color: #fff;
+        border: none;
+        border-radius: 50px;
+        padding: 16px 32px;
+        font-size: 16px;
+        font-weight: 700;
+        font-family: inherit;
+        cursor: pointer;
+        box-shadow: 0 6px 24px rgba(91, 74, 63, 0.35);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        transition:
+          transform 0.2s,
+          box-shadow 0.2s;
+        z-index: 100;
+        letter-spacing: 1px;
+      }
+      .fab:hover {
+        transform: translateX(-50%) translateY(-2px);
+        box-shadow: 0 8px 32px rgba(91, 74, 63, 0.45);
+      }
+      .fab:active {
+        transform: translateX(-50%) scale(0.96);
+      }
+
+      /* Modal */
+      .modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.4);
+        backdrop-filter: blur(4px);
+        z-index: 200;
+        display: none;
+        align-items: flex-end;
+        justify-content: center;
+        opacity: 0;
+        transition: opacity 0.25s;
+      }
+      .modal-overlay.show {
+        display: flex;
+        opacity: 1;
+      }
+      .modal {
+        background: var(--card);
+        border-radius: 24px 24px 0 0;
+        width: 100%;
+        max-width: 520px;
+        padding: 24px 20px 32px;
+        transform: translateY(100%);
+        transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+        max-height: 90dvh;
+        overflow-y: auto;
+      }
+      .modal-overlay.show .modal {
+        transform: translateY(0);
+      }
+      .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 24px;
+      }
+      .modal-header h3 {
+        font-size: 18px;
+        font-weight: 700;
+      }
+      .modal-close {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        border: none;
+        background: var(--bg);
+        font-size: 18px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text-light);
+      }
+
+      .form-group {
+        margin-bottom: 18px;
+      }
+      .form-group label {
+        display: block;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text-light);
+        margin-bottom: 6px;
+      }
+      .form-group input,
+      .form-group select {
+        width: 100%;
+        padding: 14px 16px;
+        border: 1.5px solid var(--border);
+        border-radius: 12px;
+        font-size: 16px;
+        font-family: inherit;
+        background: var(--bg);
+        color: var(--text);
+        outline: none;
+        transition: border-color 0.2s;
+      }
+      .form-group input:focus,
+      .form-group select:focus {
+        border-color: var(--accent);
+      }
+
+      .payer-toggle {
+        display: flex;
+        gap: 8px;
+      }
+      .payer-btn {
+        flex: 1;
+        padding: 14px;
+        border-radius: 12px;
+        border: 1.5px solid var(--border);
+        background: var(--bg);
+        font-size: 15px;
+        font-weight: 500;
+        font-family: inherit;
+        cursor: pointer;
+        transition: all 0.2s;
+        color: var(--text-light);
+      }
+      .payer-btn.active {
+        border-color: var(--accent-dark);
+        background: linear-gradient(135deg, #5b4a3f 0%, #8b7355 100%);
+        color: #fff;
+        font-weight: 700;
+      }
+
+      .submit-btn {
+        width: 100%;
+        padding: 16px;
+        border: none;
+        border-radius: 14px;
+        background: linear-gradient(135deg, #5b4a3f 0%, #8b7355 100%);
+        color: #fff;
+        font-size: 16px;
+        font-weight: 700;
+        font-family: inherit;
+        cursor: pointer;
+        margin-top: 8px;
+        letter-spacing: 1px;
+        transition: opacity 0.2s;
+      }
+      .submit-btn:hover {
+        opacity: 0.9;
+      }
+      .submit-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      /* Toast */
+      .toast {
+        position: fixed;
+        top: 20px;
+        left: 50%;
+        transform: translateX(-50%) translateY(-80px);
+        background: var(--text);
+        color: #fff;
+        padding: 12px 24px;
+        border-radius: 12px;
+        font-size: 14px;
+        font-weight: 500;
+        z-index: 999;
+        transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+        white-space: nowrap;
+      }
+      .toast.show {
+        transform: translateX(-50%) translateY(0);
+      }
+
+      /* Confirm Dialog */
+      .confirm-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        z-index: 300;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .confirm-overlay.show {
+        display: flex;
+      }
+      .confirm-box {
+        background: var(--card);
+        border-radius: 20px;
+        padding: 28px 24px 20px;
+        max-width: 320px;
+        width: 100%;
+        text-align: center;
+      }
+      .confirm-box p {
+        font-size: 16px;
+        font-weight: 700;
+        margin-bottom: 6px;
+      }
+      .confirm-box .sub {
+        font-size: 13px;
+        color: var(--text-light);
+        margin-bottom: 20px;
+      }
+      .confirm-actions {
+        display: flex;
+        gap: 10px;
+      }
+      .confirm-actions button {
+        flex: 1;
+        padding: 12px;
+        border-radius: 12px;
+        border: none;
+        font-size: 14px;
+        font-weight: 700;
+        font-family: inherit;
+        cursor: pointer;
+      }
+      .btn-cancel {
+        background: var(--bg);
+        color: var(--text);
+      }
+      .btn-danger {
+        background: var(--red);
+        color: #fff;
+      }
+
+      /* Loading */
+      .loading {
+        text-align: center;
+        padding: 40px;
+        color: var(--text-light);
+        font-size: 14px;
+      }
+
+      @media (min-width: 520px) {
+        .stats {
+          padding: 20px 20px 28px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stats-inner">
+        <div class="month-picker">
+          <button class="month-btn" onclick="changeMonth(-1)">&#8249;</button>
+          <div class="month-label" id="monthLabel">2026年3月</div>
+          <button class="month-btn" onclick="changeMonth(1)">&#8250;</button>
+        </div>
+        <div class="stats-total">
+          <div class="label">總支出</div>
+          <div class="amount" id="totalAmount">0</div>
+          <div class="per-person">每人應付 <span id="perPerson">$0</span></div>
+        </div>
+        <div class="stats-cards">
+          <div class="stat-card yuwei">
+            <div class="name">育維 支出</div>
+            <div class="val" id="yuWeiTotal">$0</div>
+          </div>
+          <div class="stat-card huifang">
+            <div class="name">惠芳 支出</div>
+            <div class="val" id="huiFangTotal">$0</div>
+          </div>
+        </div>
+        <div class="settle-bar" id="settleBar">目前沒有支出紀錄</div>
+      </div>
+    </div>
+
+    <!-- Expense List -->
+    <div class="container">
+      <div class="filter-bar">
+        <h2>支出一覽</h2>
+        <div class="filter-tabs">
+          <button class="filter-tab active" data-filter="all">全部</button>
+          <button class="filter-tab" data-filter="育維">育維</button>
+          <button class="filter-tab" data-filter="惠芳">惠芳</button>
+        </div>
+      </div>
+      <div id="expenseList">
+        <div class="loading">載入中...</div>
+      </div>
+    </div>
+
+    <!-- FAB -->
+    <button class="fab" onclick="openModal()"><span>＋</span> 記錄支出</button>
+
+    <!-- Add/Edit Modal -->
+    <div
+      class="modal-overlay"
+      id="modalOverlay"
+      onclick="handleOverlayClick(event)"
+    >
+      <div class="modal">
+        <div class="modal-header">
+          <h3 id="modalTitle">記錄支出</h3>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <form id="expenseForm" onsubmit="handleSubmit(event)">
+          <input type="hidden" id="editId" value="" />
+          <div class="form-group">
+            <label>日期</label>
+            <input type="date" id="inputDate" required />
+          </div>
+          <div class="form-group">
+            <label>項目名稱</label>
+            <input
+              type="text"
+              id="inputName"
+              placeholder="例：午餐、超市採購"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label>金額 (NT$)</label>
+            <input
+              type="number"
+              id="inputAmount"
+              placeholder="0"
+              min="1"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label>誰付的</label>
+            <div class="payer-toggle">
+              <button
+                type="button"
+                class="payer-btn active"
+                data-payer="育維"
+                onclick="selectPayer(this)"
+              >
+                育維
+              </button>
+              <button
+                type="button"
+                class="payer-btn"
+                data-payer="惠芳"
+                onclick="selectPayer(this)"
+              >
+                惠芳
+              </button>
+            </div>
+          </div>
+          <button type="submit" class="submit-btn" id="submitBtn">
+            儲存支出
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Confirm Dialog -->
+    <div class="confirm-overlay" id="confirmOverlay">
+      <div class="confirm-box">
+        <p>確定要刪除嗎？</p>
+        <div class="sub" id="confirmSub">這筆支出將會被永久刪除</div>
+        <div class="confirm-actions">
+          <button class="btn-cancel" onclick="closeConfirm()">取消</button>
+          <button class="btn-danger" id="confirmDeleteBtn">刪除</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+      // ========== Supabase 設定 ==========
+      // 請填入你的 Supabase 專案資訊
+      const SUPABASE_URL = "https://dhipqazfeknzkabogbwv.supabase.co";
+      const SUPABASE_KEY = "sb_publishable_tTeSbattZjhNsrrkRWHH3w_xxIdcy2b";
+
+      const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+      // ========== State ==========
+      let expenses = [];
+      let currentFilter = "all";
+      let selectedPayer = "育維";
+      let deleteTargetId = null;
+      let currentYear = new Date().getFullYear();
+      let currentMonth = new Date().getMonth() + 1;
+
+      // ========== Month ==========
+      function updateMonthLabel() {
+        document.getElementById("monthLabel").textContent =
+          `${currentYear}年${currentMonth}月`;
+      }
+
+      function changeMonth(dir) {
+        currentMonth += dir;
+        if (currentMonth > 12) {
+          currentMonth = 1;
+          currentYear++;
+        }
+        if (currentMonth < 1) {
+          currentMonth = 12;
+          currentYear--;
+        }
+        updateMonthLabel();
+        loadExpenses();
+      }
+
+      function getMonthExpenses() {
+        const prefix = `${currentYear}-${String(currentMonth).padStart(2, "0")}`;
+        return expenses.filter((e) => e.date.startsWith(prefix));
+      }
+
+      // ========== Init ==========
+      document.addEventListener("DOMContentLoaded", () => {
+        document.getElementById("inputDate").value = getToday();
+        updateMonthLabel();
+        loadExpenses();
+
+        // Filter tabs
+        document.querySelectorAll(".filter-tab").forEach((tab) => {
+          tab.addEventListener("click", () => {
+            document
+              .querySelectorAll(".filter-tab")
+              .forEach((t) => t.classList.remove("active"));
+            tab.classList.add("active");
+            currentFilter = tab.dataset.filter;
+            renderExpenses();
+          });
+        });
+      });
+
+      // ========== Helpers ==========
+      function getToday() {
+        const d = new Date();
+        return (
+          d.getFullYear() +
+          "-" +
+          String(d.getMonth() + 1).padStart(2, "0") +
+          "-" +
+          String(d.getDate()).padStart(2, "0")
+        );
+      }
+
+      function formatDate(dateStr) {
+        const d = new Date(dateStr + "T00:00:00");
+        const month = d.getMonth() + 1;
+        const day = d.getDate();
+        const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
+        const wd = weekdays[d.getDay()];
+        return `${month}月${day}日（${wd}）`;
+      }
+
+      function formatMoney(n) {
+        return n.toLocaleString("zh-TW");
+      }
+
+      function showToast(msg) {
+        const t = document.getElementById("toast");
+        t.textContent = msg;
+        t.classList.add("show");
+        setTimeout(() => t.classList.remove("show"), 2200);
+      }
+
+      function getIconClass(name) {
+        return name === "育維" ? "yuwei" : "huifang";
+      }
+      function getInitial(name) {
+        return name === "育維" ? "育" : "芳";
+      }
+
+      // ========== Supabase CRUD ==========
+      async function loadExpenses() {
+        const { data, error } = await db
+          .from("expenses")
+          .select("*")
+          .order("date", { ascending: false })
+          .order("created_at", { ascending: false });
+
+        if (error) {
+          console.error("Load error:", error);
+          document.getElementById("expenseList").innerHTML =
+            '<div class="empty-state"><div class="icon">⚠️</div><p>載入失敗，請確認 Supabase 設定</p></div>';
+          return;
+        }
+        expenses = data || [];
+        updateStats();
+        renderExpenses();
+      }
+
+      async function addExpense(expense) {
+        const { data, error } = await db
+          .from("expenses")
+          .insert([expense])
+          .select();
+        if (error) {
+          showToast("儲存失敗：" + error.message);
+          return false;
+        }
+        return true;
+      }
+
+      async function updateExpense(id, expense) {
+        const { error } = await db
+          .from("expenses")
+          .update(expense)
+          .eq("id", id);
+        if (error) {
+          showToast("更新失敗：" + error.message);
+          return false;
+        }
+        return true;
+      }
+
+      async function deleteExpense(id) {
+        const { error } = await db.from("expenses").delete().eq("id", id);
+        if (error) {
+          showToast("刪除失敗：" + error.message);
+          return false;
+        }
+        return true;
+      }
+
+      // ========== Stats ==========
+      function updateStats() {
+        const monthData = getMonthExpenses();
+        const total = monthData.reduce((s, e) => s + e.amount, 0);
+        const yuWei = monthData
+          .filter((e) => e.payer === "育維")
+          .reduce((s, e) => s + e.amount, 0);
+        const huiFang = monthData
+          .filter((e) => e.payer === "惠芳")
+          .reduce((s, e) => s + e.amount, 0);
+        const perPerson = Math.round(total / 2);
+
+        document.getElementById("totalAmount").textContent = formatMoney(total);
+        document.getElementById("yuWeiTotal").textContent =
+          "$" + formatMoney(yuWei);
+        document.getElementById("huiFangTotal").textContent =
+          "$" + formatMoney(huiFang);
+        document.getElementById("perPerson").textContent =
+          "$" + formatMoney(perPerson);
+
+        const settleBar = document.getElementById("settleBar");
+        if (total === 0) {
+          settleBar.innerHTML = "目前沒有支出紀錄";
+        } else {
+          const diff = yuWei - huiFang;
+          if (diff === 0) {
+            settleBar.innerHTML = "雙方支出相同，不需要互相給錢 ✨";
+          } else if (diff > 0) {
+            const owe = Math.round(Math.abs(diff) / 2);
+            settleBar.innerHTML = `惠芳 需給 育維 <span class="settle-amount">$${formatMoney(owe)}</span>`;
+          } else {
+            const owe = Math.round(Math.abs(diff) / 2);
+            settleBar.innerHTML = `育維 需給 惠芳 <span class="settle-amount">$${formatMoney(owe)}</span>`;
+          }
+        }
+      }
+
+      // ========== Render ==========
+      function renderExpenses() {
+        const container = document.getElementById("expenseList");
+        const monthData = getMonthExpenses();
+        let filtered =
+          currentFilter === "all"
+            ? monthData
+            : monthData.filter((e) => e.payer === currentFilter);
+
+        if (filtered.length === 0) {
+          container.innerHTML =
+            '<div class="empty-state"><div class="icon">📝</div><p>還沒有支出紀錄<br>點擊下方按鈕開始記帳吧！</p></div>';
+          return;
+        }
+
+        // Group by date
+        const groups = {};
+        filtered.forEach((e) => {
+          if (!groups[e.date]) groups[e.date] = [];
+          groups[e.date].push(e);
+        });
+
+        const sortedDates = Object.keys(groups).sort((a, b) =>
+          b.localeCompare(a),
+        );
+
+        let html = "";
+        sortedDates.forEach((date) => {
+          const dayExpenses = groups[date];
+          const dayTotal = dayExpenses.reduce((s, e) => s + e.amount, 0);
+          html += `
+        <div class="day-group">
+          <div class="day-label">
+            <span>${formatDate(date)}</span>
+            <span class="day-total">$${formatMoney(dayTotal)}</span>
+          </div>`;
+          dayExpenses.forEach((e) => {
+            html += `
+          <div class="expense-card">
+            <div class="expense-icon ${getIconClass(e.payer)}">${getInitial(e.payer)}</div>
+            <div class="expense-info">
+              <div class="expense-name">${escapeHtml(e.name)}</div>
+            </div>
+            <div class="expense-amount">$${formatMoney(e.amount)}</div>
+            <div class="expense-actions">
+              <button class="btn-icon" onclick="openEdit(${e.id})" title="編輯">✎</button>
+              <button class="btn-icon delete" onclick="confirmDelete(${e.id}, '${escapeHtml(e.name)}')" title="刪除">✕</button>
+            </div>
+          </div>`;
+          });
+          html += "</div>";
+        });
+
+        container.innerHTML = html;
+      }
+
+      function escapeHtml(str) {
+        const div = document.createElement("div");
+        div.textContent = str;
+        return div.innerHTML;
+      }
+
+      // ========== Modal ==========
+      function openModal() {
+        document.getElementById("editId").value = "";
+        document.getElementById("modalTitle").textContent = "記錄支出";
+        document.getElementById("submitBtn").textContent = "儲存支出";
+        document.getElementById("expenseForm").reset();
+        document.getElementById("inputDate").value = getToday();
+        selectedPayer = "育維";
+        document.querySelectorAll(".payer-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.payer === "育維");
+        });
+        showModal();
+      }
+
+      function openEdit(id) {
+        const e = expenses.find((x) => x.id === id);
+        if (!e) return;
+        document.getElementById("editId").value = id;
+        document.getElementById("modalTitle").textContent = "編輯支出";
+        document.getElementById("submitBtn").textContent = "更新支出";
+        document.getElementById("inputDate").value = e.date;
+        document.getElementById("inputName").value = e.name;
+        document.getElementById("inputAmount").value = e.amount;
+        selectedPayer = e.payer;
+        document.querySelectorAll(".payer-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.payer === e.payer);
+        });
+        showModal();
+      }
+
+      function showModal() {
+        const overlay = document.getElementById("modalOverlay");
+        overlay.style.display = "flex";
+        requestAnimationFrame(() => overlay.classList.add("show"));
+      }
+
+      function closeModal() {
+        const overlay = document.getElementById("modalOverlay");
+        overlay.classList.remove("show");
+        setTimeout(() => (overlay.style.display = "none"), 350);
+      }
+
+      function handleOverlayClick(e) {
+        if (e.target === document.getElementById("modalOverlay")) closeModal();
+      }
+
+      function selectPayer(btn) {
+        selectedPayer = btn.dataset.payer;
+        document.querySelectorAll(".payer-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.payer === selectedPayer);
+        });
+      }
+
+      // ========== Submit ==========
+      async function handleSubmit(e) {
+        e.preventDefault();
+        const btn = document.getElementById("submitBtn");
+        btn.disabled = true;
+
+        const expense = {
+          date: document.getElementById("inputDate").value,
+          name: document.getElementById("inputName").value.trim(),
+          amount: parseInt(document.getElementById("inputAmount").value),
+          payer: selectedPayer,
+        };
+
+        const editId = document.getElementById("editId").value;
+        let ok;
+        if (editId) {
+          ok = await updateExpense(parseInt(editId), expense);
+          if (ok) showToast("已更新支出");
+        } else {
+          ok = await addExpense(expense);
+          if (ok) showToast("已新增支出");
+        }
+
+        btn.disabled = false;
+        if (ok) {
+          closeModal();
+          await loadExpenses();
+        }
+      }
+
+      // ========== Delete ==========
+      function confirmDelete(id, name) {
+        deleteTargetId = id;
+        document.getElementById("confirmSub").textContent =
+          `「${name}」將會被永久刪除`;
+        document.getElementById("confirmOverlay").classList.add("show");
+        document.getElementById("confirmDeleteBtn").onclick = async () => {
+          const ok = await deleteExpense(deleteTargetId);
+          if (ok) {
+            showToast("已刪除支出");
+            closeConfirm();
+            await loadExpenses();
+          }
+        };
+      }
+
+      function closeConfirm() {
+        document.getElementById("confirmOverlay").classList.remove("show");
+        deleteTargetId = null;
+      }
+    </script>
+  </body>
+</html>
